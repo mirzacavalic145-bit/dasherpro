@@ -40,7 +40,7 @@ export async function GET(req) {
     success_url: `${process.env.NEXT_PUBLIC_APP_URL}/dashboard?subscribed=true`,
     cancel_url: `${process.env.NEXT_PUBLIC_APP_URL}/#pricing`,
     allow_promotion_codes: true,
-    subscription_data: { trial_period_days: 3 },
+    subscription_data: { trial_period_days: 1 },
     metadata: { planKey, userId: user.id },
   }
 

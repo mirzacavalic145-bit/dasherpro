@@ -197,8 +197,8 @@ export default function HomePage() {
       {/* PRICING */}
       <div className="section" id="pricing" style={{ textAlign: 'center', maxWidth: 960 }}>
         <div className="section-eyebrow">Pricing</div>
-        <div className="section-h">Try free for 3 days.<br />Cancel anytime.</div>
-        <p style={{ fontSize: 14, color: 'var(--gray)', marginTop: -28, marginBottom: 8 }}>Card required · No charge until day 4 · Cancel before then and pay nothing.</p>
+        <div className="section-h">Try free for 1 day.<br />Cancel anytime.</div>
+        <p style={{ fontSize: 14, color: 'var(--gray)', marginTop: -28, marginBottom: 8 }}>Card required · No charge until day 2 · Cancel before then and pay nothing.</p>
         <div className="pricing-grid">
           {/* Hustler */}
           <div className="price-card">
@@ -208,7 +208,7 @@ export default function HomePage() {
             <ul className="price-features">
               {PLANS.hustler.features.map(f => <li key={f}><span className="chk">✓</span>{f}</li>)}
             </ul>
-            <button className="price-btn pbtn-light" onClick={() => handleCheckout('hustler')}>Start 3-day free trial</button>
+            <button className="price-btn pbtn-light" onClick={() => handleCheckout('hustler')}>Start 1-day free trial</button>
           </div>
 
           {/* Pro */}
@@ -220,7 +220,7 @@ export default function HomePage() {
             <ul className="price-features">
               {PLANS.pro.features.map(f => <li key={f}><span className="chk">✓</span>{f}</li>)}
             </ul>
-            <button className="price-btn pbtn-dark" onClick={() => handleCheckout('pro')}>Start 3-day free trial</button>
+            <button className="price-btn pbtn-dark" onClick={() => handleCheckout('pro')}>Start 1-day free trial</button>
           </div>
 
           {/* Annual */}
@@ -232,7 +232,7 @@ export default function HomePage() {
             <ul className="price-features">
               {PLANS.annual.features.map(f => <li key={f}><span className="chk">✓</span>{f}</li>)}
             </ul>
-            <button className="price-btn pbtn-green" onClick={() => handleCheckout('annual')}>Start 3-day free trial</button>
+            <button className="price-btn pbtn-green" onClick={() => handleCheckout('annual')}>Start 1-day free trial</button>
           </div>
         </div>
       </div>

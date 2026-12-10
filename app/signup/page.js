@@ -76,7 +76,7 @@ function SignupForm() {
           Create your account
         </h1>
         <p style={{ fontSize: 14, color: 'var(--gray)', marginBottom: 28, lineHeight: 1.6 }}>
-          Start your 3-day free trial. No charge until day 4.
+          Start your 1-day free trial. No charge until day 2.
         </p>
         <form onSubmit={handleSignup} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           <input
