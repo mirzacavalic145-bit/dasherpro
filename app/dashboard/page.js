@@ -2,6 +2,12 @@
 import { useState, useRef, useEffect } from 'react'
 import Link from 'next/link'
 import { getSupabase } from '../../lib/supabase'
+import { usePlan } from '../../lib/usePlan'
+import { planLabel } from '../../lib/plans'
+import FoundingBadge from './FoundingBadge'
+import AnnualLockedCard from './AnnualLockedCard'
+import FounderLinePanel from './FounderLinePanel'
+import TaxReportPanel from './TaxReportPanel'
 
 const PANELS = [
   { id: 'overview',  label: 'Overview',      icon: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z' },
@@ -14,8 +20,17 @@ const PANELS = [
   { id: 'tax',       label: 'Tax tracker',    icon: 'M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8zM14 2v6h6M16 13H8M16 17H8M10 9H8' },
 ]
 
+// Pro Annual perks — visible to everyone, unlocked for annual members
+const PERK_PANELS = [
+  { id: 'taxreport', label: 'Yearly tax report', icon: 'M12 3v12M7 10l5 5 5-5M5 21h14' },
+  { id: 'founder',   label: 'Message founder',   icon: 'M4 6h16v12H4zM4 6l8 7 8-7' },
+]
+const ALL_PANELS = [...PANELS, ...PERK_PANELS]
+
 export default function DashboardPage() {
   const [panel, setPanel] = useState('overview')
+  const plan = usePlan()
+  const currentPlan = planLabel(plan.plan)
   const [city, setCity] = useState('')
   const [savedCity, setSavedCity] = useState('')
   const [guide, setGuide] = useState(null)
@@ -280,10 +295,19 @@ export default function DashboardPage() {
             {p.label}
           </button>
         ))}
+        <div className="sb-label">Pro Annual</div>
+        {PERK_PANELS.map(p => (
+          <button key={p.id} className={`sb-item ${panel === p.id ? 'active' : ''}`} onClick={() => setPanel(p.id)}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d={p.icon} /></svg>
+            {p.label}
+            {!plan.loading && !plan.error && !plan.isAnnual && <span className="sb-lock" aria-label="Pro Annual only">🔒</span>}
+          </button>
+        ))}
         <div className="sb-bottom">
           <div className="sb-plan">
-            <div className="sb-plan-name">Pro Dasher</div>
-            <div className="sb-plan-desc">Unlimited AI · All cities</div>
+            <div className="sb-plan-name">{plan.loading ? '…' : currentPlan.name}</div>
+            <div className="sb-plan-desc">{plan.loading ? '' : currentPlan.desc}</div>
+            {plan.isAnnual && <FoundingBadge number={plan.foundingNumber} variant="dark" />}
           </div>
           <button
             onClick={async () => {
@@ -300,8 +324,11 @@ export default function DashboardPage() {
       {/* MAIN */}
       <div className="main-area">
         <div className="main-topbar">
-          <h2>{PANELS.find(p => p.id === panel)?.label}</h2>
-          <span style={{ fontSize: 12, color: 'var(--gray)' }}>{savedCity || 'Set your city →'}</span>
+          <h2>{ALL_PANELS.find(p => p.id === panel)?.label}</h2>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            {plan.isAnnual && <FoundingBadge number={plan.foundingNumber} variant="light" />}
+            <span style={{ fontSize: 12, color: 'var(--gray)' }}>{savedCity || 'Set your city →'}</span>
+          </div>
         </div>
         <div className="main-body">
 
@@ -694,6 +721,26 @@ export default function DashboardPage() {
               </div>
               <div className="tip-box" style={{ marginTop: 14 }}>💡 File quarterly estimated taxes (Jan 15, Apr 15, Jun 15, Sep 15) using IRS Form 1040-ES to avoid underpayment penalties. Use the Stride app to track mileage automatically every shift.</div>
             </div>
+          )}
+
+          {/* ── PRO ANNUAL: YEARLY TAX REPORT ── */}
+          {(panel === 'taxreport' || panel === 'founder') && plan.error && (
+            <div className="dash-card">
+              <div className="warn-box">We couldn&apos;t check your plan. Please refresh the page. If this keeps happening, sign out and back in.</div>
+            </div>
+          )}
+
+          {panel === 'taxreport' && !plan.loading && !plan.error && (
+            plan.isAnnual
+              ? <TaxReportPanel />
+              : <AnnualLockedCard title="🧾 Yearly tax report" pitch="Log each shift's pay and miles, then download a full-year report with your mileage deduction and monthly totals, ready for tax time." />
+          )}
+
+          {/* ── PRO ANNUAL: DIRECT LINE TO FOUNDER ── */}
+          {panel === 'founder' && !plan.loading && !plan.error && (
+            plan.isAnnual
+              ? <FounderLinePanel city={savedCity} />
+              : <AnnualLockedCard title="✉️ Direct line to the founder" pitch="Founding members message the founder directly. Feature requests, bugs and ideas go straight to the person building DasherPro." />
           )}
 
         </div>

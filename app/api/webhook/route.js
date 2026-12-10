@@ -6,6 +6,31 @@ export const dynamic = 'force-dynamic'
 import { getStripe } from '../../../lib/stripe'
 import { getSupabaseAdmin } from '../../../lib/supabase'
 
+// Gives a paying annual member their permanent founding number (#1, #2, ...).
+// Checks first so Stripe retries never skip numbers.
+async function assignFoundingNumber(supabaseAdmin, stripeSubscriptionId) {
+  const { data: sub } = await supabaseAdmin
+    .from('subscriptions')
+    .select('user_id, plan')
+    .eq('stripe_subscription_id', stripeSubscriptionId)
+    .maybeSingle()
+  if (!sub?.user_id || sub.plan !== 'annual') return
+
+  const { data: existing } = await supabaseAdmin
+    .from('founding_members')
+    .select('user_id')
+    .eq('user_id', sub.user_id)
+    .maybeSingle()
+  if (existing) return
+
+  const { error } = await supabaseAdmin.from('founding_members').insert({ user_id: sub.user_id })
+  // 23505 = a concurrent event already assigned it; anything else is logged.
+  // Re-running supabase-annual-perks.sql backfills any missed numbers.
+  if (error && error.code !== '23505') {
+    console.error('Founding member assignment failed:', error.message)
+  }
+}
+
 export async function POST(req) {
   const body = await req.text()
   const sig = req.headers.get('stripe-signature')
@@ -62,6 +87,11 @@ export async function POST(req) {
           .from('subscriptions')
           .update({ status: sub.status, updated_at: new Date().toISOString() })
           .eq('stripe_subscription_id', sub.id)
+
+        // Founding numbers go to members who actually pay, not trial-and-cancel
+        if (sub.status === 'active') {
+          await assignFoundingNumber(supabaseAdmin, sub.id)
+        }
         break
       }
 
