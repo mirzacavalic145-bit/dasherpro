@@ -3,8 +3,14 @@
 
 export const dynamic = 'force-dynamic'
 
+import { requireSubscriber } from '../../../lib/serverAuth'
+
 export async function POST(req) {
   try {
+    // Dashboard-only feature: requires an active subscription
+    const auth = await requireSubscriber(req)
+    if (auth.response) return auth.response
+
     const { city, day, startTime, endTime } = await req.json()
 
     const VALID_DAYS = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday']

@@ -7,6 +7,12 @@ import { NextResponse } from 'next/server'
 import { getStripe, PLANS } from '../../../lib/stripe'
 import { createSupabaseServerClient } from '../../../lib/supabase-server'
 import { getSupabaseAdmin } from '../../../lib/supabase'
+import { getLatestSubscription } from '../../../lib/serverAuth'
+import { findStripeCustomerId, createPortalUrl } from '../../../lib/billing'
+
+// Already subscribed? Switch plans in the billing portal instead of
+// starting a second subscription (which would double-charge).
+const LIVE_SUBSCRIPTION_STATUSES = ['active', 'trialing', 'past_due', 'unpaid']
 
 export async function GET(req) {
   const { searchParams } = new URL(req.url)
@@ -22,6 +28,21 @@ export async function GET(req) {
 
   if (!user) {
     return NextResponse.redirect(new URL(`/login?plan=${planKey}`, req.url))
+  }
+
+  try {
+    const existing = await getLatestSubscription(user.id)
+    if (existing && LIVE_SUBSCRIPTION_STATUSES.includes(existing.status)) {
+      const customerId = existing.stripe_customer_id || await findStripeCustomerId(user.id)
+      if (!customerId) {
+        console.error('Live subscription without a Stripe customer ID for user', user.id)
+        return NextResponse.redirect(new URL('/dashboard', req.url))
+      }
+      return NextResponse.redirect(await createPortalUrl(customerId))
+    }
+  } catch (err) {
+    console.error('Existing subscription check failed:', err)
+    return NextResponse.redirect(new URL('/dashboard', req.url))
   }
 
   const plan = PLANS[planKey]

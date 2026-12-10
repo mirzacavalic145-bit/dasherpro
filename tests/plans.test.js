@@ -26,3 +26,32 @@ test('formatFoundingNumber pads small numbers', () => {
   assert.equal(formatFoundingNumber(1234), '#1234')
   assert.equal(formatFoundingNumber(null), '')
 })
+
+import { planKeyFromPriceId, isActiveSubscription, aiMonthlyLimit } from '../lib/plans.js'
+
+test('planKeyFromPriceId maps Stripe price IDs to plan keys', () => {
+  const prices = { hustler: 'price_h', pro: 'price_p', annual: 'price_a' }
+  assert.equal(planKeyFromPriceId('price_a', prices), 'annual')
+  assert.equal(planKeyFromPriceId('price_h', prices), 'hustler')
+  assert.equal(planKeyFromPriceId('price_unknown', prices), null)
+  assert.equal(planKeyFromPriceId(undefined, prices), null)
+  assert.equal(planKeyFromPriceId('price_a', { annual: undefined }), null)
+})
+
+test('isActiveSubscription accepts active and trialing only', () => {
+  assert.equal(isActiveSubscription({ status: 'active' }), true)
+  assert.equal(isActiveSubscription({ status: 'trialing' }), true)
+  assert.equal(isActiveSubscription({ status: 'past_due' }), false)
+  assert.equal(isActiveSubscription(null), false)
+})
+
+test('aiMonthlyLimit is unlimited (null) only for Pro and Annual', () => {
+  assert.equal(aiMonthlyLimit('pro'), null)
+  assert.equal(aiMonthlyLimit('annual'), null)
+})
+
+test('aiMonthlyLimit fails closed: Hustler and any unknown plan get 10', () => {
+  for (const plan of ['hustler', null, undefined, 'free', 'Pro', '']) {
+    assert.equal(aiMonthlyLimit(plan), 10)
+  }
+})

@@ -32,14 +32,17 @@ export async function proxy(request) {
     return NextResponse.redirect(loginUrl)
   }
 
-  // Check for active or trialing subscription
+  // Allow in if ANY of the user's subscriptions is active or trialing
+  // (users who cancelled and re-subscribed have more than one row)
   const { data: sub } = await supabase
     .from('subscriptions')
     .select('status')
     .eq('user_id', user.id)
-    .single()
+    .in('status', ['active', 'trialing'])
+    .limit(1)
+    .maybeSingle()
 
-  if (!sub || !['active', 'trialing'].includes(sub.status)) {
+  if (!sub) {
     return NextResponse.redirect(new URL('/#pricing', request.url))
   }
 

@@ -6,6 +6,12 @@ export const dynamic = 'force-dynamic'
 
 import { getStripe, PLANS } from '../../../lib/stripe'
 import { getSupabaseAdmin } from '../../../lib/supabase'
+import { getLatestSubscription } from '../../../lib/serverAuth'
+import { findStripeCustomerId, createPortalUrl } from '../../../lib/billing'
+
+// Already subscribed? Switch plans in the billing portal instead of
+// starting a second subscription (which would double-charge).
+const LIVE_SUBSCRIPTION_STATUSES = ['active', 'trialing', 'past_due', 'unpaid']
 
 export async function POST(req) {
   try {
@@ -28,6 +34,16 @@ export async function POST(req) {
 
     if (userError || !user) {
       return Response.json({ error: 'Not authenticated' }, { status: 401 })
+    }
+
+    const existing = await getLatestSubscription(user.id)
+    if (existing && LIVE_SUBSCRIPTION_STATUSES.includes(existing.status)) {
+      const customerId = existing.stripe_customer_id || await findStripeCustomerId(user.id)
+      if (!customerId) {
+        console.error('Live subscription without a Stripe customer ID for user', user.id)
+        return Response.json({ error: 'You already have a plan. Manage it from your dashboard.' }, { status: 409 })
+      }
+      return Response.json({ url: await createPortalUrl(customerId), portal: true })
     }
 
     const plan = PLANS[planKey]

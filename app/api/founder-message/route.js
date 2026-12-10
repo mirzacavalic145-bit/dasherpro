@@ -8,6 +8,7 @@ import { getSupabaseAdmin } from '../../../lib/supabase'
 import { isAnnualMember, formatFoundingNumber } from '../../../lib/plans'
 import { validateFounderMessage, MAX_MESSAGES_PER_DAY } from '../../../lib/founderMessage'
 import { sendFounderMessageEmail } from '../../../lib/email'
+import { getLatestSubscription } from '../../../lib/serverAuth'
 
 const MAX_CITY_LENGTH = 100
 
@@ -28,13 +29,7 @@ export async function POST(req) {
       ? body.city.replace(/\u0000/g, '').trim().slice(0, MAX_CITY_LENGTH)
       : ''
 
-    const { data: sub } = await admin
-      .from('subscriptions')
-      .select('plan, status')
-      .eq('user_id', user.id)
-      .order('updated_at', { ascending: false, nullsFirst: false })
-      .limit(1)
-      .maybeSingle()
+    const sub = await getLatestSubscription(user.id)
     if (!isAnnualMember(sub)) {
       return Response.json({ error: 'The founder line is a Pro Annual perk.' }, { status: 403 })
     }

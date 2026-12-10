@@ -17,7 +17,8 @@ AS $$
     SELECT plan = 'annual' AND status IN ('active', 'trialing')
     FROM subscriptions
     WHERE user_id = auth.uid()
-    ORDER BY updated_at DESC NULLS LAST, id DESC
+    -- Prefer a live subscription over a newer cancelled one
+    ORDER BY (status IN ('active', 'trialing', 'past_due', 'unpaid')) DESC, updated_at DESC NULLS LAST
     LIMIT 1
   ), false);
 $$;

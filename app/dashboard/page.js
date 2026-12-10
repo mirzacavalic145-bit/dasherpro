@@ -3,7 +3,8 @@ import { useState, useRef, useEffect } from 'react'
 import Link from 'next/link'
 import { getSupabase } from '../../lib/supabase'
 import { usePlan } from '../../lib/usePlan'
-import { planLabel } from '../../lib/plans'
+import { planLabel, aiMonthlyLimit } from '../../lib/plans'
+import { authedPost, openBillingPortal } from '../../lib/authedFetch'
 import FoundingBadge from './FoundingBadge'
 import AnnualLockedCard from './AnnualLockedCard'
 import FounderLinePanel from './FounderLinePanel'
@@ -108,6 +109,13 @@ export default function DashboardPage() {
   ])
   const [chatInput, setChatInput] = useState('')
   const [chatLoading, setChatLoading] = useState(false)
+  const [aiUsage, setAiUsage] = useState(null) // { used, limit } on limited plans
+  const [billingError, setBillingError] = useState('')
+  const manageBilling = async () => {
+    setBillingError('')
+    const err = await openBillingPortal()
+    if (err) setBillingError(err)
+  }
   const chatRef = useRef(null)
 
   // Earnings calc
@@ -155,12 +163,7 @@ export default function DashboardPage() {
     setFcError('')
     setFcResult(null)
     try {
-      const res = await fetch('/api/forecast', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ city: savedCity, day: fcDay, startTime: fcStart, endTime: fcEnd }),
-      })
-      const data = await res.json()
+      const { data } = await authedPost('/api/forecast', { city: savedCity, day: fcDay, startTime: fcStart, endTime: fcEnd })
       if (data.error) throw new Error(data.error)
       setFcResult(data.forecast)
     } catch (e) {
@@ -184,12 +187,7 @@ export default function DashboardPage() {
     setGuideLoading(true)
     setGuideError('')
     try {
-      const res = await fetch('/api/market-guide', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ city: city.trim() }),
-      })
-      const data = await res.json()
+      const { data } = await authedPost('/api/market-guide', { city: city.trim() })
       if (data.error) throw new Error(data.error)
       setGuide(data.guide)
       setSavedCity(city.trim())
@@ -225,8 +223,9 @@ export default function DashboardPage() {
   }
 
   // ── AI coach ─────────────────────────────────────────────────
-  const sendChat = async () => {
-    const msg = chatInput.trim()
+  // `preset` lets the quick-question buttons send without waiting for state
+  const sendChat = async (preset) => {
+    const msg = (typeof preset === 'string' ? preset : chatInput).trim()
     if (!msg || chatLoading) return
     setChatInput('')
     const userMsg = { role: 'user', content: msg }
@@ -237,13 +236,9 @@ export default function DashboardPage() {
       const context = [...chatHistory.slice(-9), userMsg]
         .filter(m => m.role !== 'assistant' || chatHistory.indexOf(m) > 0)
         .map(m => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: m.content }))
-      const res = await fetch('/api/coach', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: context, city: savedCity }),
-      })
-      const data = await res.json()
-      setChatHistory(h => [...h, { role: 'assistant', content: data.reply }])
+      const { data } = await authedPost('/api/coach', { messages: context, city: savedCity })
+      if (data.usage) setAiUsage(data.usage)
+      setChatHistory(h => [...h, { role: 'assistant', content: data.reply || 'Connection issue — please try again.' }])
     } catch {
       setChatHistory(h => [...h, { role: 'assistant', content: 'Connection issue — please try again.' }])
     }
@@ -307,6 +302,8 @@ export default function DashboardPage() {
           <div className="sb-plan">
             <div className="sb-plan-name">{plan.loading ? '…' : currentPlan.name}</div>
             <div className="sb-plan-desc">{plan.loading ? '' : currentPlan.desc}</div>
+            <button className="sb-manage" onClick={manageBilling}>Manage plan →</button>
+            {billingError && <div className="sb-plan-desc" style={{ color: '#f87171' }}>{billingError}</div>}
             {plan.isAnnual && <FoundingBadge number={plan.foundingNumber} variant="dark" />}
           </div>
           <button
@@ -555,9 +552,19 @@ export default function DashboardPage() {
             <div className="dash-card">
               <h3>🤖 AI strategy coach — powered by Claude</h3>
               <p style={{ fontSize: 13, color: 'var(--gray)', marginBottom: 14 }}>Ask anything about your market, strategy, or earnings. Real AI, real answers.</p>
+              {aiMonthlyLimit(plan.plan) !== null && (
+                <div className="tip-box" style={{ marginBottom: 14, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+                  <span>
+                    {aiUsage
+                      ? <><strong>{Math.max(0, aiUsage.limit - aiUsage.used)} of {aiUsage.limit}</strong> questions left this month</>
+                      : <>Hustler plan: <strong>{aiMonthlyLimit(plan.plan)} questions</strong> per month</>}
+                  </span>
+                  <button className="qbtn" onClick={manageBilling}>Upgrade for unlimited →</button>
+                </div>
+              )}
               <div className="quick-btns">
                 {['Best zones tonight?', 'Should I dash in rain?', 'How to maximize tips?', 'Slow period strategy?', `Taxes in my state?`].map(q => (
-                  <button key={q} className="qbtn" onClick={() => { setChatInput(q); setTimeout(sendChat, 50) }}>{q}</button>
+                  <button key={q} className="qbtn" onClick={() => sendChat(q)}>{q}</button>
                 ))}
               </div>
               <div className="chat-wrap" ref={chatRef}>
@@ -733,14 +740,14 @@ export default function DashboardPage() {
           {panel === 'taxreport' && !plan.loading && !plan.error && (
             plan.isAnnual
               ? <TaxReportPanel />
-              : <AnnualLockedCard title="🧾 Yearly tax report" pitch="Log each shift's pay and miles, then download a full-year report with your mileage deduction and monthly totals, ready for tax time." />
+              : <AnnualLockedCard onUpgrade={manageBilling} upgradeError={billingError} title="🧾 Yearly tax report" pitch="Log each shift's pay and miles, then download a full-year report with your mileage deduction and monthly totals, ready for tax time." />
           )}
 
           {/* ── PRO ANNUAL: DIRECT LINE TO FOUNDER ── */}
           {panel === 'founder' && !plan.loading && !plan.error && (
             plan.isAnnual
               ? <FounderLinePanel city={savedCity} />
-              : <AnnualLockedCard title="✉️ Direct line to the founder" pitch="Founding members message the founder directly. Feature requests, bugs and ideas go straight to the person building DasherPro." />
+              : <AnnualLockedCard onUpgrade={manageBilling} upgradeError={billingError} title="✉️ Direct line to the founder" pitch="Founding members message the founder directly. Feature requests, bugs and ideas go straight to the person building DasherPro." />
           )}
 
         </div>

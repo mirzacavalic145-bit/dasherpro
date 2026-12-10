@@ -3,7 +3,8 @@
 
 export const dynamic = 'force-dynamic'
 
-import { getStripe } from '../../../lib/stripe'
+import { getStripe, PLANS } from '../../../lib/stripe'
+import { planKeyFromPriceId } from '../../../lib/plans'
 import { getSupabaseAdmin } from '../../../lib/supabase'
 
 // Gives a paying annual member their permanent founding number (#1, #2, ...).
@@ -65,8 +66,9 @@ export async function POST(req) {
             { onConflict: 'id' }
           )
 
-          // Create subscription record linked to user
-          await supabaseAdmin.from('subscriptions').upsert(
+          // Create the subscription record once. ignoreDuplicates: a late or
+          // retried event must not overwrite a newer plan/status.
+          const { error: subInsertError } = await supabaseAdmin.from('subscriptions').upsert(
             {
               stripe_customer_id: session.customer,
               stripe_subscription_id: session.subscription,
@@ -75,18 +77,27 @@ export async function POST(req) {
               user_id: userId,
               updated_at: new Date().toISOString(),
             },
-            { onConflict: 'stripe_subscription_id' }
+            { onConflict: 'stripe_subscription_id', ignoreDuplicates: true }
           )
+          if (subInsertError) throw subInsertError
         }
         break
       }
 
       case 'customer.subscription.updated': {
         const sub = event.data.object
-        await supabaseAdmin
+        // Plan switches in the billing portal change the subscription's price
+        const pricesByPlan = Object.fromEntries(Object.entries(PLANS).map(([key, p]) => [key, p.priceId]))
+        const planKey = planKeyFromPriceId(sub.items?.data?.[0]?.price?.id, pricesByPlan)
+        const { error: updateError } = await supabaseAdmin
           .from('subscriptions')
-          .update({ status: sub.status, updated_at: new Date().toISOString() })
+          .update({
+            status: sub.status,
+            ...(planKey ? { plan: planKey } : {}),
+            updated_at: new Date().toISOString(),
+          })
           .eq('stripe_subscription_id', sub.id)
+        if (updateError) throw updateError
 
         // Founding numbers go to members who actually pay, not trial-and-cancel
         if (sub.status === 'active') {
@@ -97,10 +108,11 @@ export async function POST(req) {
 
       case 'customer.subscription.deleted': {
         const sub = event.data.object
-        await supabaseAdmin
+        const { error: cancelError } = await supabaseAdmin
           .from('subscriptions')
           .update({ status: 'cancelled', updated_at: new Date().toISOString() })
           .eq('stripe_subscription_id', sub.id)
+        if (cancelError) throw cancelError
         break
       }
     }

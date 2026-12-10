@@ -1,30 +1,52 @@
 // POST /api/coach
 // AI coach responses for any dasher market
-// Rate limited: 10 requests per hour per IP
+// Requires an active subscription. Hustler: 10 questions per calendar month.
+// Also rate limited: 10 requests per hour per user (per server instance)
 
 export const dynamic = 'force-dynamic'
 
-// In-memory rate limit store: { ip -> [timestamps] }
+import { requireSubscriber } from '../../../lib/serverAuth'
+import { getSupabaseAdmin } from '../../../lib/supabase'
+import { aiMonthlyLimit } from '../../../lib/plans'
+
+const asReply = ({ error }) => ({ reply: error })
+
+// Records one question against a limited plan. Returns { allowed, used, usageId }.
+async function consumeQuestion(userId, limit) {
+  const { data, error } = await getSupabaseAdmin()
+    .rpc('consume_ai_query', { p_user_id: userId, p_monthly_limit: limit })
+  if (error) throw error
+  const row = Array.isArray(data) ? data[0] : data
+  return { allowed: row?.usage_id != null, used: row?.used ?? limit, usageId: row?.usage_id ?? null }
+}
+
+// Gives the question back if the AI call failed, so it doesn't count.
+async function refundQuestion(usageId) {
+  if (!usageId) return
+  const { error } = await getSupabaseAdmin().from('ai_usage').delete().eq('id', usageId)
+  if (error) console.error('AI usage refund failed:', error.message)
+}
+
+// In-memory rate limit store: { userId -> [timestamps] }
 const rateLimitStore = new Map()
 const LIMIT = 10        // max requests
 const WINDOW = 60 * 60 * 1000  // 1 hour in ms
 
-function isRateLimited(ip) {
+function isRateLimited(key) {
   const now = Date.now()
-  const timestamps = (rateLimitStore.get(ip) || []).filter(t => now - t < WINDOW)
-  if (timestamps.length >= LIMIT) return true
-  timestamps.push(now)
-  rateLimitStore.set(ip, timestamps)
+  const recent = (rateLimitStore.get(key) || []).filter(t => now - t < WINDOW)
+  if (recent.length >= LIMIT) return true
+  rateLimitStore.set(key, [...recent, now])
   return false
 }
 
 export async function POST(req) {
+  let usageId = null
   try {
-    const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim()
-      || req.headers.get('x-real-ip')
-      || 'unknown'
+    const auth = await requireSubscriber(req, asReply)
+    if (auth.response) return auth.response
 
-    if (isRateLimited(ip)) {
+    if (isRateLimited(auth.user.id)) {
       return Response.json(
         { reply: "You've sent too many messages. Limit is 10 per hour — come back soon! 🚗" },
         { status: 429 }
@@ -40,6 +62,22 @@ export async function POST(req) {
     const sanitizedMessages = messages
       .filter(m => m.role === 'user' || m.role === 'assistant')
       .map(m => ({ role: m.role, content: String(m.content).slice(0, 2000) }))
+
+    // Monthly question limit (Hustler)
+    const limit = aiMonthlyLimit(auth.sub.plan)
+    let usage = null
+    if (limit !== null) {
+      const result = await consumeQuestion(auth.user.id, limit)
+      if (!result.allowed) {
+        return Response.json({
+          reply: `You've used all ${limit} AI coach questions for this month. They reset on the 1st, or upgrade to Pro Dasher for unlimited questions.`,
+          usage: { used: result.used, limit },
+          limitReached: true,
+        }, { status: 429 })
+      }
+      usageId = result.usageId
+      usage = { used: result.used, limit }
+    }
 
     const sanitizedCity = city?.trim().replace(/[^\w\s\-\.,]/g, '').slice(0, 100) || 'their local market'
 
@@ -77,12 +115,18 @@ Keep responses concise: 2–4 short paragraphs max. Be like a veteran dasher men
     })
 
     const data = await response.json()
-    const reply = data.content?.[0]?.text || "I'm having trouble right now — try again in a moment."
+    const text = response.ok ? data.content?.[0]?.text : null
+    if (!text) {
+      console.error('Coach AI error:', response.status, data?.error?.message)
+      await refundQuestion(usageId)
+      return Response.json({ reply: "I'm having trouble right now — try again in a moment.", usage: usage && { ...usage, used: usage.used - 1 } }, { status: 502 })
+    }
 
-    return Response.json({ reply })
+    return Response.json({ reply: text, usage })
 
   } catch (err) {
     console.error('Coach error:', err)
+    await refundQuestion(usageId)
     return Response.json({ reply: 'Connection issue — please try again.' }, { status: 500 })
   }
 }

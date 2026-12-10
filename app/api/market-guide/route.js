@@ -5,9 +5,14 @@
 export const dynamic = 'force-dynamic'
 
 import { getSupabaseAdmin } from '../../../lib/supabase'
+import { requireSubscriber } from '../../../lib/serverAuth'
 
 export async function POST(req) {
   try {
+    // Dashboard-only feature: requires an active subscription
+    const auth = await requireSubscriber(req)
+    if (auth.response) return auth.response
+
     const { city } = await req.json()
     if (!city || city.trim().length < 2 || city.trim().length > 100) {
       return Response.json({ error: 'City name required (2–100 characters)' }, { status: 400 })
