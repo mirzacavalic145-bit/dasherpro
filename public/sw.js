@@ -1,4 +1,4 @@
-const CACHE = 'dasherpro-v1'
+const CACHE = 'dasherpro-v2'
 const STATIC = [
   '/',
   '/dashboard',
@@ -28,6 +28,20 @@ self.addEventListener('fetch', e => {
         headers: { 'Content-Type': 'application/json' }
       })
     ))
+    return
+  }
+
+  // Network-first for pages so deploys show up immediately; cache is offline fallback only
+  if (e.request.mode === 'navigate') {
+    e.respondWith(
+      fetch(e.request).then(res => {
+        if (res.ok) {
+          const clone = res.clone()
+          caches.open(CACHE).then(c => c.put(e.request, clone))
+        }
+        return res
+      }).catch(() => caches.match(e.request))
+    )
     return
   }
 
