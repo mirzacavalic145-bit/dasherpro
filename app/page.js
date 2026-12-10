@@ -76,7 +76,7 @@ export default function HomePage() {
             ) : (
               <>
                 <Link href="/login" className="nav-link">Sign in</Link>
-                <Link href="/signup" className="nav-cta">Start free trial →</Link>
+                <Link href="/signup" className="nav-cta">Get started →</Link>
               </>
             )}
           </div>
@@ -92,8 +92,8 @@ export default function HomePage() {
           and which orders to take — personalized to your exact city.
         </p>
         <div className="hero-btns">
-          <Link href="/dashboard" className="btn-primary">Try the app free →</Link>
-          <button className="btn-secondary" onClick={() => document.getElementById('pricing').scrollIntoView({ behavior: 'smooth' })}>See pricing</button>
+          <button className="btn-primary" onClick={() => document.getElementById('pricing').scrollIntoView({ behavior: 'smooth' })}>Choose your plan →</button>
+          <Link href="/login" className="btn-secondary">Log in</Link>
         </div>
         <div className="hero-stats">
           <div>
@@ -197,8 +197,8 @@ export default function HomePage() {
       {/* PRICING */}
       <div className="section" id="pricing" style={{ textAlign: 'center', maxWidth: 960 }}>
         <div className="section-eyebrow">Pricing</div>
-        <div className="section-h">Try free for 1 day.<br />Cancel anytime.</div>
-        <p style={{ fontSize: 14, color: 'var(--gray)', marginTop: -28, marginBottom: 8 }}>Card required · No charge until day 2 · Cancel before then and pay nothing.</p>
+        <div className="section-h">Simple pricing.<br />Cancel anytime.</div>
+        <p style={{ fontSize: 14, color: 'var(--gray)', marginTop: -28, marginBottom: 8 }}>Billed today · Cancel anytime from your dashboard.</p>
         <div className="pricing-grid">
           {/* Hustler */}
           <div className="price-card">
@@ -208,7 +208,7 @@ export default function HomePage() {
             <ul className="price-features">
               {PLANS.hustler.features.map(f => <li key={f}><span className="chk">✓</span>{f}</li>)}
             </ul>
-            <button className="price-btn pbtn-light" onClick={() => handleCheckout('hustler')}>Start 1-day free trial</button>
+            <button className="price-btn pbtn-light" onClick={() => handleCheckout('hustler')}>Get Hustler</button>
           </div>
 
           {/* Pro */}
@@ -220,7 +220,7 @@ export default function HomePage() {
             <ul className="price-features">
               {PLANS.pro.features.map(f => <li key={f}><span className="chk">✓</span>{f}</li>)}
             </ul>
-            <button className="price-btn pbtn-dark" onClick={() => handleCheckout('pro')}>Start 1-day free trial</button>
+            <button className="price-btn pbtn-dark" onClick={() => handleCheckout('pro')}>Get Pro Dasher</button>
           </div>
 
           {/* Annual */}
@@ -232,7 +232,7 @@ export default function HomePage() {
             <ul className="price-features">
               {PLANS.annual.features.map(f => <li key={f}><span className="chk">✓</span>{f}</li>)}
             </ul>
-            <button className="price-btn pbtn-green" onClick={() => handleCheckout('annual')}>Start 1-day free trial</button>
+            <button className="price-btn pbtn-green" onClick={() => handleCheckout('annual')}>Get Pro Annual</button>
           </div>
         </div>
       </div>
@@ -241,7 +241,7 @@ export default function HomePage() {
       <div className="cta-band">
         <h2>Ready to earn what you're worth?</h2>
         <p>Join dashers across the US making smarter decisions every shift.</p>
-        <Link href="/dashboard"><button className="btn-white">Open DasherPro free →</button></Link>
+        <button className="btn-white" onClick={() => document.getElementById('pricing').scrollIntoView({ behavior: 'smooth' })}>Get DasherPro →</button>
       </div>
 
       <footer>

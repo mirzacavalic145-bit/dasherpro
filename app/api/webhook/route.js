@@ -53,6 +53,8 @@ export async function POST(req) {
         const { planKey, userId } = session.metadata
 
         if (userId) {
+          // No free trial: a completed checkout is paid up front
+          const paid = session.payment_status === 'paid'
           const customerEmail =
             session.customer_email || session.customer_details?.email || null
 
@@ -73,13 +75,17 @@ export async function POST(req) {
               stripe_customer_id: session.customer,
               stripe_subscription_id: session.subscription,
               plan: planKey,
-              status: 'trialing',
+              status: paid ? 'active' : 'incomplete',
               user_id: userId,
               updated_at: new Date().toISOString(),
             },
             { onConflict: 'stripe_subscription_id', ignoreDuplicates: true }
           )
           if (subInsertError) throw subInsertError
+
+          if (paid && session.subscription) {
+            await assignFoundingNumber(supabaseAdmin, session.subscription)
+          }
         }
         break
       }
@@ -99,7 +105,7 @@ export async function POST(req) {
           .eq('stripe_subscription_id', sub.id)
         if (updateError) throw updateError
 
-        // Founding numbers go to members who actually pay, not trial-and-cancel
+        // Founding numbers go to members who actually pay
         if (sub.status === 'active') {
           await assignFoundingNumber(supabaseAdmin, sub.id)
         }

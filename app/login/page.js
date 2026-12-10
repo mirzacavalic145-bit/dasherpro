@@ -99,7 +99,7 @@ function LoginForm() {
         <p style={{ textAlign: 'center', fontSize: 13, color: 'var(--gray)', marginTop: 20 }}>
           Don&apos;t have an account?{' '}
           <Link href={`/signup${plan ? `?plan=${plan}` : next ? `?next=${next}` : ''}`} style={{ color: 'var(--green)', fontWeight: 500 }}>
-            Start free trial
+            Sign up
           </Link>
         </p>
       </div>

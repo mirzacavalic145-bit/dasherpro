@@ -76,7 +76,7 @@ function SignupForm() {
           Create your account
         </h1>
         <p style={{ fontSize: 14, color: 'var(--gray)', marginBottom: 28, lineHeight: 1.6 }}>
-          Start your 1-day free trial. No charge until day 2.
+          Create your account, then choose your plan.
         </p>
         <form onSubmit={handleSignup} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           <input
@@ -104,7 +104,7 @@ function SignupForm() {
             disabled={loading}
             style={{ padding: '14px', background: 'var(--green)', color: 'var(--white)', border: 'none', borderRadius: 10, fontSize: 15, fontWeight: 600, cursor: loading ? 'not-allowed' : 'pointer', marginTop: 4, opacity: loading ? 0.7 : 1 }}
           >
-            {loading ? 'Creating account...' : plan ? 'Create account & start trial →' : 'Create account →'}
+            {loading ? 'Creating account...' : plan ? 'Create account & continue to payment →' : 'Create account →'}
           </button>
         </form>
         <p style={{ textAlign: 'center', fontSize: 13, color: 'var(--gray)', marginTop: 20 }}>
